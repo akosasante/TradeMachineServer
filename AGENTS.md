@@ -287,9 +287,10 @@ whenever a new tRPC procedure is added and the package needs to be republished.
 ### 1. Check the current published version first
 
 ```bash
-npm view @akosasante/trpc-types version
+# From the TradeMachineServer root:
+node ../scripts/npm-github.cjs view @akosasante/trpc-types version
 # to see all published versions:
-npm view @akosasante/trpc-types versions --json
+node ../scripts/npm-github.cjs view @akosasante/trpc-types versions --json
 ```
 
 The `package.json` in the repo may lag behind what is on the registry (e.g. the repo
@@ -317,8 +318,15 @@ npm run version:major   # breaking type changes
 ### 3. Build and publish
 
 ```bash
-npm run publish:manual   # runs: clean → build → npm publish
+# From packages/trpc-types, return to the TradeMachineServer root:
+cd ../..
+npm_config_userconfig="$PWD/.npmrc" node ../scripts/npm-github.cjs --prefix packages/trpc-types run publish:manual
 ```
+
+The nested `npm publish` runs in the package directory and does not load the
+server root's project `.npmrc`. The command temporarily uses that file as npm's
+user configuration and the wrapper supplies `GITHUB_PUBLISH_TOKEN` from the
+server `.env`. Logging in to npmjs.org does not authenticate GitHub Packages.
 
 ### 4. Update the changelog in the README
 

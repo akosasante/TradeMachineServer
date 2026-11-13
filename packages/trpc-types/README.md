@@ -109,9 +109,10 @@ Always check what is already published before bumping, since the version in `pac
 in the repo may lag behind what is on the registry:
 
 ```bash
-npm view @akosasante/trpc-types version
+# From the TradeMachineServer root:
+node ../scripts/npm-github.cjs view @akosasante/trpc-types version
 # or to see all published versions:
-npm view @akosasante/trpc-types versions --json
+node ../scripts/npm-github.cjs view @akosasante/trpc-types versions --json
 ```
 
 ### Step 2 — Bump the version
@@ -120,6 +121,9 @@ npm view @akosasante/trpc-types versions --json
 `package.json` and `package-lock.json` in sync automatically.
 
 ```bash
+# From the TradeMachineServer root:
+cd packages/trpc-types
+
 # Specific version (safest — use when you know the exact target)
 npm version <new-version> --no-git-tag-version   # e.g. npm version 1.10.0 --no-git-tag-version
 
@@ -137,11 +141,17 @@ npm run version:major   # X.0.0  — breaking type changes
 ### Step 3 — Build and publish
 
 ```bash
-npm run publish:manual
+# From packages/trpc-types, return to the TradeMachineServer root:
+cd ../..
+npm_config_userconfig="$PWD/.npmrc" node ../scripts/npm-github.cjs --prefix packages/trpc-types run publish:manual
 ```
 
 This runs `clean → build → npm publish` in one step. The build includes compiling
 server type declarations, copying them into `dist/server/`, and fixing path aliases.
+The nested publish runs in the package directory, where npm does not load the
+server root's project `.npmrc`. The command temporarily uses that file as npm's
+user configuration, while the wrapper supplies `GITHUB_PUBLISH_TOKEN` from the
+server `.env`. Logging in to npmjs.org does not authenticate GitHub Packages.
 
 ### Step 4 — Update the changelog below
 

@@ -1,4 +1,9 @@
 # List any targets that are not an actual file here to ensure they are always run
+CONTAINER_RUNTIME ?= auto
+export CONTAINER_RUNTIME
+COMPOSE = bash "$(abspath ../TradeMachineInfra/compose.sh)"
+INFRA_DIR = ../TradeMachineInfra
+
 .PHONY: help
 .PHONY: clear-test-cache test-ci test-ci-unit test-ci-integration test-unit test-integration test-update-snapshots test-local
 .PHONY: docker-test-unit docker-test-integration docker-test-all docker-test-standalone
@@ -12,6 +17,7 @@ help: ## show make commands
 	@echo "\n"
 	@echo "Welcome to the Trade Machine server repo. The following are the available Make commands:"
 	@echo "Env vars: see .env.example (copy to .env); Docker host deploy: .env.staging.template, .env.prod.template"
+	@echo "Container targets support Podman and Docker: CONTAINER_RUNTIME=auto|podman|docker"
 	@echo "==========================================================="
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
@@ -122,18 +128,18 @@ test-local: test-unit test-integration ## run unit, then integration tests using
 
 # |----------- DOCKER TEST SCRIPTS ---------|
 docker-test-unit: ## run unit tests in Docker container (requires docker-dev-up)
-	docker-compose exec app sh -c "NODE_ENV=test npx jest --config ./jest.minimal.config.js --testPathPattern=unit/ --runInBand"
+	$(COMPOSE) exec app sh -c "NODE_ENV=test npx jest --config ./jest.minimal.config.js --testPathPattern=unit/ --runInBand"
 
 docker-test-integration: ## run integration tests in Docker container (requires docker-dev-up)
-	docker-compose exec app sh -c "NODE_ENV=test PORT=3099 npx jest --config ./jest.minimal.config.js --testPathPattern=integration/ --runInBand"
+	$(COMPOSE) exec app sh -c "NODE_ENV=test PORT=3099 npx jest --config ./jest.minimal.config.js --testPathPattern=integration/ --runInBand"
 
 docker-test-all: ## run all tests in Docker container (requires docker-dev-up)
 	$(MAKE) docker-test-unit && $(MAKE) docker-test-integration
 
 docker-test-standalone: ## run tests in standalone Docker container (starts and stops infrastructure)
-	make docker-infrastructure-up && sleep 10 && \
-	docker-compose run --rm app sh -c "NODE_ENV=test npx jest --config ./jest.minimal.config.js --runInBand" && \
-	make docker-infrastructure-down
+	$(MAKE) docker-infrastructure-up && sleep 10 && \
+	$(COMPOSE) run --rm app sh -c "NODE_ENV=test npx jest --config ./jest.minimal.config.js --runInBand" && \
+	$(MAKE) docker-infrastructure-down
 
 # |----------- LOCAL DEV SCRIPTS ---------|
 watch-ts-files: ## Watch tsconfig input files and compile typescript to javascript files
@@ -170,37 +176,37 @@ debug-tsx: ## Debug server using tsx with hot reloading and inspect mode
 
 # |----------- DOCKER DEV SCRIPTS ---------|
 docker-dev-up: ## Start Docker development environment with hot reloading (requires shared infrastructure)
-	docker-compose up -d
+	$(COMPOSE) up -d
 
 docker-dev-down: ## Stop Docker development environment
-	docker-compose down
+	$(COMPOSE) down
 
 docker-dev-logs: ## Show logs from Docker development environment
-	docker-compose logs -f app
+	$(COMPOSE) logs -f app
 
 docker-dev-shell: ## Open shell in Docker development container
-	docker-compose exec app bash
+	$(COMPOSE) exec app bash
 
 docker-dev-restart: ## Restart Docker development container
-	docker-compose restart app
+	$(COMPOSE) restart app
 
 docker-dev-rebuild: ## Rebuild and restart Docker development environment
-	docker-compose down && docker-compose build --no-cache && docker-compose up -d
+	$(COMPOSE) down && $(COMPOSE) build --no-cache && $(COMPOSE) up -d
 
 docker-infrastructure-up: ## Start shared infrastructure (PostgreSQL, Redis, monitoring)
-	cd .. && docker-compose -f docker-compose.shared.yml up -d
+	cd $(INFRA_DIR) && $(COMPOSE) -f docker-compose.shared.yml up -d
 
 docker-infrastructure-down: ## Stop shared infrastructure
-	cd .. && docker-compose -f docker-compose.shared.yml down
+	cd $(INFRA_DIR) && $(COMPOSE) -f docker-compose.shared.yml down
 
 docker-infrastructure-logs: ## Show infrastructure logs
-	cd .. && docker-compose -f docker-compose.shared.yml logs -f
+	cd $(INFRA_DIR) && $(COMPOSE) -f docker-compose.shared.yml logs -f
 
 docker-prod-test: ## Test production Docker build locally
-	docker-compose --profile production up --build
+	$(COMPOSE) --profile production up --build
 
 docker-full-setup: ## Complete Docker setup: infrastructure + dev environment
-	make docker-infrastructure-up && sleep 10 && make docker-dev-up
+	$(MAKE) docker-infrastructure-up && sleep 10 && $(MAKE) docker-dev-up
 
 lint: ## Run typescript linting
 	npx eslint --quiet . --ext .ts,.tsx
