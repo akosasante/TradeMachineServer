@@ -1,46 +1,24 @@
 import { mockDeep, mockClear } from "jest-mock-extended";
-import PlayerDAO, { PlayerWithTeam } from "../../../../src/DAO/v2/PlayerDAO";
+import PlayerDAO, { playerOwnerTeamInclude } from "../../../../src/DAO/v2/PlayerDAO";
 import { ExtendedPrismaClient } from "../../../../src/bootstrap/prisma-db";
-import logger from "../../../../src/bootstrap/logger";
+import { PlayerFactory } from "../../../factories/PlayerFactory";
+import { daoTestLifecycle, expectDaoRequiresPrismaClient } from "./daoTestHelpers";
 import { v4 as uuid } from "uuid";
 import { PlayerLeagueLevel } from "@prisma/client";
 
-const makePlayer = (overrides: Record<string, unknown> = {}) =>
-    ({
-        id: uuid(),
-        name: "Mike Trout",
-        league: PlayerLeagueLevel.MAJORS,
-        mlbTeam: "LAA",
-        playerDataId: 12345,
-        leagueTeamId: null,
-        meta: null,
-        dateCreated: new Date(),
-        dateModified: new Date(),
-        ownerTeam: null,
-        ...overrides,
-    } as unknown as PlayerWithTeam);
+const makePlayer = (...args: Parameters<typeof PlayerFactory.getPrismaPlayerWithTeam>) =>
+    PlayerFactory.getPrismaPlayerWithTeam(...args);
 
 describe("[PRISMA] PlayerDAO", () => {
     const prisma = mockDeep<ExtendedPrismaClient["player"]>();
     const dao = new PlayerDAO(prisma as unknown as ExtendedPrismaClient["player"]);
 
-    beforeAll(() => {
-        logger.debug("~~~~~~PRISMA PLAYER DAO TESTS BEGIN~~~~~~");
-    });
-    afterAll(() => {
-        logger.debug("~~~~~~PRISMA PLAYER DAO TESTS COMPLETE~~~~~~");
-    });
+    daoTestLifecycle("PLAYER");
     afterEach(() => {
         mockClear(prisma);
     });
 
-    describe("constructor", () => {
-        it("should throw when initialized without a prisma client", () => {
-            expect(() => new PlayerDAO(undefined)).toThrow(
-                "PlayerDAO must be initialized with a PrismaClient model instance!"
-            );
-        });
-    });
+    expectDaoRequiresPrismaClient(PlayerDAO, "PlayerDAO");
 
     describe("getAllPlayers", () => {
         it("should return all players ordered by id", async () => {
@@ -64,10 +42,10 @@ describe("[PRISMA] PlayerDAO", () => {
             expect(prisma.findMany).toHaveBeenCalledWith(
                 expect.objectContaining({
                     where: {},
-                    orderBy: { name: "asc" },
+                    orderBy: [{ name: "asc" }, { id: "asc" }],
                     skip: 0,
                     take: 50,
-                    include: { ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } } },
+                    include: playerOwnerTeamInclude,
                 })
             );
             expect(prisma.count).toHaveBeenCalledWith({ where: {} });
@@ -128,6 +106,64 @@ describe("[PRISMA] PlayerDAO", () => {
         });
     });
 
+    describe("searchPlayers — preferred owner ranking", () => {
+        it("returns preferred-owner players first and includes other and unknown owners", async () => {
+            const preferredOwnerTeamId = uuid();
+            const preferred = makePlayer({ name: "Zebra Preferred", leagueTeamId: preferredOwnerTeamId });
+            const other = makePlayer({ name: "Alpha Other", leagueTeamId: uuid() });
+            const unknown = makePlayer({ name: "Beta Unknown", leagueTeamId: null });
+            prisma.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1);
+            prisma.findMany.mockResolvedValueOnce([preferred] as any).mockResolvedValueOnce([other, unknown] as any);
+
+            const result = await dao.searchPlayers({ preferredOwnerTeamId, take: 3 });
+
+            expect(prisma.count).toHaveBeenNthCalledWith(1, { where: {} });
+            expect(prisma.count).toHaveBeenNthCalledWith(2, {
+                where: { AND: [{}, { leagueTeamId: preferredOwnerTeamId }] },
+            });
+            expect(prisma.findMany).toHaveBeenNthCalledWith(
+                1,
+                expect.objectContaining({
+                    where: { AND: [{}, { leagueTeamId: preferredOwnerTeamId }] },
+                    skip: 0,
+                    take: 1,
+                    orderBy: [{ name: "asc" }, { id: "asc" }],
+                })
+            );
+            expect(prisma.findMany).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({
+                    where: {
+                        AND: [
+                            {},
+                            {
+                                OR: [{ leagueTeamId: { not: preferredOwnerTeamId } }, { leagueTeamId: null }],
+                            },
+                        ],
+                    },
+                    skip: 0,
+                    take: 2,
+                })
+            );
+            expect(result).toEqual({ players: [preferred, other, unknown], total: 3 });
+        });
+
+        it("applies skip across the preferred-owner and other-owner result groups", async () => {
+            const preferredOwnerTeamId = uuid();
+            const preferredSecond = makePlayer({ leagueTeamId: preferredOwnerTeamId });
+            const otherFirst = makePlayer({ leagueTeamId: uuid() });
+            prisma.count.mockResolvedValueOnce(4).mockResolvedValueOnce(2);
+            prisma.findMany.mockResolvedValueOnce([preferredSecond] as any).mockResolvedValueOnce([otherFirst] as any);
+
+            const result = await dao.searchPlayers({ preferredOwnerTeamId, skip: 1, take: 2 });
+
+            expect(prisma.findMany).toHaveBeenNthCalledWith(1, expect.objectContaining({ skip: 1, take: 1 }));
+            expect(prisma.findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({ skip: 0, take: 1 }));
+            expect(result.players).toEqual([preferredSecond, otherFirst]);
+            expect(result.total).toBe(4);
+        });
+    });
+
     describe("getPlayerById", () => {
         it("should find a player by id with ownerTeam included", async () => {
             const player = makePlayer();
@@ -137,7 +173,7 @@ describe("[PRISMA] PlayerDAO", () => {
 
             expect(prisma.findUniqueOrThrow).toHaveBeenCalledWith({
                 where: { id: player.id },
-                include: { ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } } },
+                include: playerOwnerTeamInclude,
             });
             expect(result.id).toBe(player.id);
         });
@@ -165,7 +201,7 @@ describe("[PRISMA] PlayerDAO", () => {
                     playerDataId: 999,
                     leagueTeamId: teamId,
                 },
-                include: { ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } } },
+                include: playerOwnerTeamInclude,
             });
         });
 
@@ -183,7 +219,7 @@ describe("[PRISMA] PlayerDAO", () => {
                     playerDataId: null,
                     leagueTeamId: null,
                 },
-                include: { ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } } },
+                include: playerOwnerTeamInclude,
             });
         });
     });
@@ -198,7 +234,7 @@ describe("[PRISMA] PlayerDAO", () => {
             expect(prisma.update).toHaveBeenCalledWith({
                 where: { id: player.id },
                 data: { name: "Updated Name" },
-                include: { ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } } },
+                include: playerOwnerTeamInclude,
             });
             expect(result.name).toBe("Updated Name");
         });
@@ -213,6 +249,75 @@ describe("[PRISMA] PlayerDAO", () => {
 
             expect(prisma.delete).toHaveBeenCalledWith({ where: { id: player.id } });
             expect(result.id).toBe(player.id);
+        });
+    });
+
+    describe("searchPlayers — ownerTeamIds filter", () => {
+        it("should filter by ownerTeamIds when provided", async () => {
+            const players = [makePlayer()];
+            prisma.findMany.mockResolvedValueOnce(players as any);
+            prisma.count.mockResolvedValueOnce(1);
+            const ownerTeamIds = [uuid(), uuid()];
+
+            const result = await dao.searchPlayers({ ownerTeamIds });
+
+            expect(prisma.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        leagueTeamId: { in: ownerTeamIds },
+                    }),
+                })
+            );
+            expect(prisma.count).toHaveBeenCalledWith({
+                where: expect.objectContaining({
+                    leagueTeamId: { in: ownerTeamIds },
+                }),
+            });
+            expect(result.players).toHaveLength(1);
+            expect(result.total).toBe(1);
+        });
+
+        it("should NOT include leagueTeamId filter when ownerTeamIds is empty", async () => {
+            prisma.findMany.mockResolvedValueOnce([]);
+            prisma.count.mockResolvedValueOnce(0);
+
+            await dao.searchPlayers({ ownerTeamIds: [] });
+
+            const callArg = prisma.findMany.mock.calls[0][0] as unknown as { where: Record<string, unknown> };
+            expect(callArg.where).not.toHaveProperty("leagueTeamId");
+        });
+
+        it("should NOT include leagueTeamId filter when ownerTeamIds is undefined", async () => {
+            prisma.findMany.mockResolvedValueOnce([]);
+            prisma.count.mockResolvedValueOnce(0);
+
+            await dao.searchPlayers({ ownerTeamIds: undefined });
+
+            const callArg = prisma.findMany.mock.calls[0][0] as unknown as { where: Record<string, unknown> };
+            expect(callArg.where).not.toHaveProperty("leagueTeamId");
+        });
+
+        it("should combine search, league, and ownerTeamIds filters simultaneously", async () => {
+            const player = makePlayer({ name: "Shohei Ohtani", league: PlayerLeagueLevel.MAJORS });
+            prisma.findMany.mockResolvedValueOnce([player] as any);
+            prisma.count.mockResolvedValueOnce(1);
+            const ownerTeamIds = [uuid()];
+
+            await dao.searchPlayers({
+                search: "ohtani",
+                league: PlayerLeagueLevel.MAJORS,
+                ownerTeamIds,
+            });
+
+            expect(prisma.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: {
+                        league: PlayerLeagueLevel.MAJORS,
+                        name: { contains: "ohtani", mode: "insensitive" },
+                        leagueTeamId: { in: ownerTeamIds },
+                    },
+                })
+            );
         });
     });
 

@@ -1,43 +1,23 @@
 import { mockDeep, mockClear } from "jest-mock-extended";
-import TeamDAO, { TeamWithOwners } from "../../../../src/DAO/v2/TeamDAO";
+import TeamDAO, { teamInclude } from "../../../../src/DAO/v2/TeamDAO";
 import { ExtendedPrismaClient } from "../../../../src/bootstrap/prisma-db";
-import logger from "../../../../src/bootstrap/logger";
-import { v4 as uuid } from "uuid";
+import { TeamFactory } from "../../../factories/TeamFactory";
+import { daoTestLifecycle, expectDaoRequiresPrismaClient } from "./daoTestHelpers";
 import { TeamStatus } from "@prisma/client";
 
-const makeTeam = (overrides: Record<string, unknown> = {}): TeamWithOwners =>
-    ({
-        id: uuid(),
-        name: "Test Team",
-        espnId: 1,
-        status: TeamStatus.ACTIVE,
-        dateCreated: new Date(),
-        dateModified: new Date(),
-        owners: [],
-        ...overrides,
-    } as unknown as TeamWithOwners);
+const makeTeam = (...args: Parameters<typeof TeamFactory.getPrismaTeamWithOwners>) =>
+    TeamFactory.getPrismaTeamWithOwners(...args);
 
 describe("[PRISMA] TeamDAO", () => {
     const prisma = mockDeep<ExtendedPrismaClient["team"]>();
     const dao = new TeamDAO(prisma as unknown as ExtendedPrismaClient["team"]);
 
-    beforeAll(() => {
-        logger.debug("~~~~~~PRISMA TEAM DAO TESTS BEGIN~~~~~~");
-    });
-    afterAll(() => {
-        logger.debug("~~~~~~PRISMA TEAM DAO TESTS COMPLETE~~~~~~");
-    });
+    daoTestLifecycle("TEAM");
     afterEach(() => {
         mockClear(prisma);
     });
 
-    describe("constructor", () => {
-        it("should throw when initialized without a prisma client", () => {
-            expect(() => new TeamDAO(undefined)).toThrow(
-                "TeamDAO must be initialized with a PrismaClient model instance!"
-            );
-        });
-    });
+    expectDaoRequiresPrismaClient(TeamDAO, "TeamDAO");
 
     describe("getAllTeams", () => {
         it("should return teams ordered by name with owners included", async () => {
@@ -48,11 +28,7 @@ describe("[PRISMA] TeamDAO", () => {
 
             expect(prisma.findMany).toHaveBeenCalledWith({
                 orderBy: { name: "asc" },
-                include: {
-                    owners: {
-                        select: { id: true, displayName: true, email: true, role: true, status: true, csvName: true },
-                    },
-                },
+                include: teamInclude,
             });
             expect(result).toHaveLength(2);
         });
@@ -67,11 +43,7 @@ describe("[PRISMA] TeamDAO", () => {
 
             expect(prisma.findUniqueOrThrow).toHaveBeenCalledWith({
                 where: { id: team.id },
-                include: {
-                    owners: {
-                        select: { id: true, displayName: true, email: true, role: true, status: true, csvName: true },
-                    },
-                },
+                include: teamInclude,
             });
             expect(result.id).toBe(team.id);
         });
@@ -86,11 +58,7 @@ describe("[PRISMA] TeamDAO", () => {
 
             expect(prisma.create).toHaveBeenCalledWith({
                 data: { name: "New Team", espnId: 5, status: TeamStatus.ACTIVE },
-                include: {
-                    owners: {
-                        select: { id: true, displayName: true, email: true, role: true, status: true, csvName: true },
-                    },
-                },
+                include: teamInclude,
             });
             expect(result.name).toBe("New Team");
         });
@@ -119,11 +87,7 @@ describe("[PRISMA] TeamDAO", () => {
             expect(prisma.update).toHaveBeenCalledWith({
                 where: { id: team.id },
                 data: { name: "Updated" },
-                include: {
-                    owners: {
-                        select: { id: true, displayName: true, email: true, role: true, status: true, csvName: true },
-                    },
-                },
+                include: teamInclude,
             });
             expect(result.name).toBe("Updated");
         });
@@ -151,13 +115,72 @@ describe("[PRISMA] TeamDAO", () => {
 
             expect(prisma.delete).toHaveBeenCalledWith({
                 where: { id: team.id },
-                include: {
-                    owners: {
-                        select: { id: true, displayName: true, email: true, role: true, status: true, csvName: true },
-                    },
-                },
+                include: teamInclude,
             });
             expect(result.id).toBe(team.id);
+        });
+    });
+
+    describe("searchTeams", () => {
+        it("should search by name and owner csvName with correct query structure", async () => {
+            const teams = [makeTeam({ name: "Alpha Team" }), makeTeam({ name: "Alpha Wolves" })];
+            prisma.findMany.mockResolvedValueOnce(teams as any);
+
+            const result = await dao.searchTeams({ q: "Alpha" });
+
+            expect(prisma.findMany).toHaveBeenCalledWith({
+                where: {
+                    OR: [
+                        { name: { contains: "Alpha", mode: "insensitive" } },
+                        { owners: { some: { csvName: { contains: "Alpha", mode: "insensitive" } } } },
+                    ],
+                },
+                orderBy: { name: "asc" },
+                include: teamInclude,
+            });
+            expect(result).toHaveLength(2);
+        });
+
+        it("should include id notIn filter when excludeTeamIds is non-empty", async () => {
+            const team = makeTeam();
+            prisma.findMany.mockResolvedValueOnce([team] as any);
+            const excludeIds = ["id-to-exclude-1", "id-to-exclude-2"];
+
+            await dao.searchTeams({ q: "Squad", excludeTeamIds: excludeIds });
+
+            expect(prisma.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        id: { notIn: excludeIds },
+                    }),
+                })
+            );
+        });
+
+        it("should NOT include id filter when excludeTeamIds is empty", async () => {
+            prisma.findMany.mockResolvedValueOnce([]);
+
+            await dao.searchTeams({ q: "Squad", excludeTeamIds: [] });
+
+            const callArg = prisma.findMany.mock.calls[0][0] as unknown as { where: Record<string, unknown> };
+            expect(callArg.where).not.toHaveProperty("id");
+        });
+
+        it("should NOT include id filter when excludeTeamIds is omitted", async () => {
+            prisma.findMany.mockResolvedValueOnce([]);
+
+            await dao.searchTeams({ q: "Squad" });
+
+            const callArg = prisma.findMany.mock.calls[0][0] as unknown as { where: Record<string, unknown> };
+            expect(callArg.where).not.toHaveProperty("id");
+        });
+
+        it("should return an empty array when no teams match", async () => {
+            prisma.findMany.mockResolvedValueOnce([]);
+
+            const result = await dao.searchTeams({ q: "ZZZNoMatch" });
+
+            expect(result).toEqual([]);
         });
     });
 });

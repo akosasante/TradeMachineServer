@@ -7,7 +7,7 @@ import { cleanJobForLogging } from "../scheduled_jobs/job_utils";
 import { rollbar } from "../bootstrap/rollbar";
 import { recordJobMetrics } from "../scheduled_jobs/metrics";
 
-export function setupSlackConsumers(): void {
+export async function setupSlackConsumers(): Promise<void> {
     logger.info("registering slack consumers");
     const queueName = process.env.ORM_CONFIG === "staging" ? "stg_slack_queue" : "slack_queue"; // TODO: Should this also have a conditional for test env?
     const slackQueue = new Bull(queueName, {
@@ -69,5 +69,7 @@ export function setupSlackConsumers(): void {
     });
 
     recordJobMetrics(slackQueue);
+    // Wait for Bull's unawaited worker-name commands before allowing shutdown.
+    await slackQueue.setWorkerName();
     logger.info("Slack consumers registered successfully");
 }

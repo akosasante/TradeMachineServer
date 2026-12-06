@@ -8,6 +8,11 @@ export type PlayerWithTeam = Player & {
     ownerTeam: { id: string; name: string; owners: { csvName: string | null }[] } | null;
 };
 
+/** The `include` clause used by every PlayerDAO read/write that hydrates the owner team. */
+export const playerOwnerTeamInclude = {
+    ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } },
+} as const;
+
 export default class PlayerDAO {
     private readonly playerDb: ExtendedPrismaClient["player"];
 
@@ -25,6 +30,8 @@ export default class PlayerDAO {
     public async searchPlayers(opts?: {
         search?: string;
         league?: PlayerLeagueLevel;
+        ownerTeamIds?: string[];
+        preferredOwnerTeamId?: string;
         skip?: number;
         take?: number;
     }): Promise<{ players: PlayerWithTeam[]; total: number }> {
@@ -33,14 +40,68 @@ export default class PlayerDAO {
         if (opts?.search) {
             where.name = { contains: opts.search, mode: "insensitive" };
         }
+        if (opts?.ownerTeamIds && opts.ownerTeamIds.length > 0) {
+            where.leagueTeamId = { in: opts.ownerTeamIds };
+        }
+
+        const skip = opts?.skip ?? 0;
+        const take = opts?.take ?? 50;
+        const orderBy: Prisma.PlayerOrderByWithRelationInput[] = [{ name: "asc" }, { id: "asc" }];
+
+        if (opts?.preferredOwnerTeamId) {
+            const preferredWhere: Prisma.PlayerWhereInput = {
+                AND: [where, { leagueTeamId: opts.preferredOwnerTeamId }],
+            };
+            const otherOwnersWhere: Prisma.PlayerWhereInput = {
+                AND: [
+                    where,
+                    {
+                        OR: [{ leagueTeamId: { not: opts.preferredOwnerTeamId } }, { leagueTeamId: null }],
+                    },
+                ],
+            };
+            const [totalCount, preferredTotal] = await Promise.all([
+                this.playerDb.count({ where }),
+                this.playerDb.count({ where: preferredWhere }),
+            ]);
+            const preferredSkip = Math.min(skip, preferredTotal);
+            const preferredTake = Math.min(take, Math.max(0, preferredTotal - skip));
+            const otherSkip = Math.max(0, skip - preferredTotal);
+            const otherTake = take - preferredTake;
+            const [preferredPlayers, otherPlayers] = await Promise.all([
+                preferredTake > 0
+                    ? this.playerDb.findMany({
+                          where: preferredWhere,
+                          orderBy,
+                          skip: preferredSkip,
+                          take: preferredTake,
+                          include: playerOwnerTeamInclude,
+                      })
+                    : Promise.resolve([]),
+                otherTake > 0
+                    ? this.playerDb.findMany({
+                          where: otherOwnersWhere,
+                          orderBy,
+                          skip: otherSkip,
+                          take: otherTake,
+                          include: playerOwnerTeamInclude,
+                      })
+                    : Promise.resolve([]),
+            ]);
+
+            return {
+                players: [...preferredPlayers, ...otherPlayers] as unknown as PlayerWithTeam[],
+                total: totalCount,
+            };
+        }
 
         const [players, total] = await Promise.all([
             this.playerDb.findMany({
                 where,
-                orderBy: { name: "asc" },
-                skip: opts?.skip ?? 0,
-                take: opts?.take ?? 50,
-                include: { ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } } },
+                orderBy,
+                skip,
+                take,
+                include: playerOwnerTeamInclude,
             }),
             this.playerDb.count({ where }),
         ]);
@@ -51,7 +112,7 @@ export default class PlayerDAO {
     public async getPlayerById(id: string): Promise<PlayerWithTeam> {
         return (await this.playerDb.findUniqueOrThrow({
             where: { id },
-            include: { ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } } },
+            include: playerOwnerTeamInclude,
         })) as unknown as PlayerWithTeam;
     }
 
@@ -70,7 +131,7 @@ export default class PlayerDAO {
                 playerDataId: data.playerDataId ?? null,
                 leagueTeamId: data.leagueTeamId ?? null,
             },
-            include: { ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } } },
+            include: playerOwnerTeamInclude,
         })) as unknown as PlayerWithTeam;
     }
 
@@ -87,7 +148,7 @@ export default class PlayerDAO {
         return (await this.playerDb.update({
             where: { id },
             data,
-            include: { ownerTeam: { select: { id: true, name: true, owners: { select: { csvName: true } } } } },
+            include: playerOwnerTeamInclude,
         })) as unknown as PlayerWithTeam;
     }
 
