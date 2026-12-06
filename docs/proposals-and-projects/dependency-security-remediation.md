@@ -13,6 +13,8 @@ incompatible upgrades and downgrades of application and test dependencies.
 ## Changes
 
 - Apply within-range security fixes in the lockfile.
+- Update the 7.x cross-spawn lockfile entry to 7.1.2 for CVE-2026-137198
+  and CVE-2026-137199.
 - Constrain Jest Extended to major 3 and ts-jest to major 29 so installs do not
   pull newer tooling requiring a newer compiler or Jest major.
 - Constrain nodemon to major 3 for the vulnerable update-notifier dependency.

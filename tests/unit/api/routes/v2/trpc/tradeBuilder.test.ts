@@ -24,7 +24,7 @@ const recipientTeamId = uuid();
 const playerId = uuid();
 const pickId = uuid();
 
-const teamResults = {
+const teamResults: z.infer<typeof tradeBuilderSchemas.teamSearchOutputSchema> = {
     teams: [
         {
             id: creatorTeamId,
@@ -32,9 +32,9 @@ const teamResults = {
             owners: [{ id: uuid(), displayName: "Owner A", csvName: "A" }],
         },
     ],
-} satisfies z.infer<typeof tradeBuilderSchemas.teamSearchOutputSchema>;
+};
 
-const playerResults = {
+const playerResults: z.infer<typeof tradeBuilderSchemas.playerSearchOutputSchema> = {
     players: [
         {
             id: playerId,
@@ -48,9 +48,9 @@ const playerResults = {
     total: 1,
     skip: 0,
     take: 20,
-} satisfies z.infer<typeof tradeBuilderSchemas.playerSearchOutputSchema>;
+};
 
-const pickResults = {
+const pickResults: z.infer<typeof tradeBuilderSchemas.pickSearchOutputSchema> = {
     picks: [
         {
             id: pickId,
@@ -66,7 +66,7 @@ const pickResults = {
     total: 1,
     skip: 0,
     take: 20,
-} satisfies z.infer<typeof tradeBuilderSchemas.pickSearchOutputSchema>;
+};
 
 describe("trade builder contract", () => {
     it("accepts valid proposal routes and rejects duplicate participants, duplicate assets, and self-transfers", () => {
@@ -92,10 +92,7 @@ describe("trade builder contract", () => {
         expect(
             tradeBuilderSchemas.tradeProposalInputSchema.safeParse({
                 ...proposal,
-                items: [
-                    ...proposal.items,
-                    { ...proposal.items[0] },
-                ],
+                items: [...proposal.items, { ...proposal.items[0] }],
             }).success
         ).toBe(false);
         expect(
@@ -149,9 +146,7 @@ describe("trade builder contract", () => {
         expect(tradeBuilderSchemas.playerSearchOutputSchema.parse(playerResults).players).toHaveLength(1);
         expect(tradeBuilderSchemas.pickSearchOutputSchema.parse(pickResults).picks).toHaveLength(1);
 
-        expect(tradeBuilderSchemas.createAndRequestOutputSchema.parse({ tradeId: uuid() })).toHaveProperty(
-            "tradeId"
-        );
+        expect(tradeBuilderSchemas.createAndRequestOutputSchema.parse({ tradeId: uuid() })).toHaveProperty("tradeId");
     });
 
     it("fails explicitly until createAndRequest is implemented", async () => {
