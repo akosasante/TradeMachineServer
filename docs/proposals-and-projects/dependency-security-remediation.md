@@ -35,13 +35,23 @@ Counts can change as the advisory database changes.
 Remaining high/critical dependency chains include routing-controllers,
 class-validator/validator, multer/koa-multer, Axios/Slack, email rendering and
 preview dependencies, custom-fonts-in-emails/sharp, OpenTelemetry, Faker,
-and Zod. These are deferred rather than suppressed. Reassess exploitability
+and Zod. Reassess exploitability
 against actual inputs and deployment exposure before release; an audit count
 is not an exploitability assessment or a guarantee of application safety.
 
 Coordinate major changes with the existing framework and Prisma migrations.
 Email rendering, uploads, telemetry startup, and tRPC validation each need
 explicit regression coverage before upgrading their owning packages.
+
+## Temporary Trivy Exceptions
+
+The Trivy workflow uses `.trivyignore.yaml` for specific, version-scoped
+findings in legacy class-validator, its pinned validator dependency, and the
+Koa-only multer dependency of routing-controllers. These exceptions expire on
+2027-03-05 and must be reviewed or removed as those dependencies are migrated.
+The class-validator exception accepts risk in code that remains in use; it does
+not mean the vulnerability is fixed. The Express upload dependency, other
+versions, and unrelated findings remain visible.
 
 ## Verification
 

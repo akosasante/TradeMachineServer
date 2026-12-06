@@ -1,0 +1,46 @@
+vulnerabilities:
+    - id: CVE-2019-18413
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/class-validator@0.12.2"]
+      expired_at: 2027-03-05
+      statement: "Temporary risk acceptance pending removal of routing-controllers and class-validator."
+    - id: CVE-2025-12758
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/validator@13.0.0"]
+      expired_at: 2027-03-05
+      statement: "Pinned by class-validator; reassess when legacy validation is removed."
+    - id: CVE-2025-47935
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.3.0"]
+      expired_at: 2027-03-05
+      statement: "Koa-only dependency of routing-controllers; this server uses Express."
+    - id: CVE-2026-2359
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.3.0"]
+      expired_at: 2027-03-05
+      statement: "Koa-only dependency of routing-controllers; this server uses Express."
+    - id: CVE-2026-3304
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.3.0"]
+      expired_at: 2027-03-05
+      statement: "Koa-only dependency of routing-controllers; this server uses Express."
+    - id: CVE-2026-3520
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.3.0"]
+      expired_at: 2027-03-05
+      statement: "Koa-only dependency of routing-controllers; this server uses Express."
+    - id: CVE-2026-5079
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.3.0"]
+      expired_at: 2027-03-05
+      statement: "Koa-only dependency of routing-controllers; this server uses Express."
+    - id: CVE-2026-77078
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.3.0"]
+      expired_at: 2027-03-05
+      statement: "Koa-only dependency of routing-controllers; this server uses Express."
+    - id: CVE-2026-82333
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.3.0"]
+      expired_at: 2027-03-05
+      statement: "Koa-only dependency of routing-controllers; this server uses Express."
