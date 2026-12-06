@@ -210,15 +210,15 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 
 ### Phase 4: Server implementation (after Phase 0; can overlap Phases 1–3)
 
-- [ ] Search: extend `PlayerDAO.searchPlayers` and `DraftPickDAO.searchEligiblePicks` so the preferred owner's assets rank first without filtering others out (ordering expression, or two queries: preferred owner, then everyone else).
-- [ ] Validation: extend `tradeValidator` to authoritatively validate the proposed trade during `createAndRequest`; return structural errors and treat ownership mismatches as non-blocking warnings. There is no separate validation endpoint in this first pass.
-- [ ] `createAndRequest`: one DB transaction creating participants + items directly in status `REQUESTED` (do not create an intermediate draft). Implement transaction-safe writes instead of chaining `createDraft` + `requestTrade`; ensure notification enqueue failures after commit are surfaced and recoverable, as specified by ADR 0004.
-- [ ] Authorization: requesting user must own the creator team; all participating teams must be active.
-- [ ] Replace Phase 0 stubs; DAO unit + integration tests per `docs/testing/README.md`. Republish trpc-types only if types change.
+- [x] Search: extend `PlayerDAO.searchPlayers` and `DraftPickDAO.searchEligiblePicks` so the preferred owner's assets rank first without filtering others out (ordering expression, or two queries: preferred owner, then everyone else).
+- [x] Validation: `createAndRequest` validates active participants and asset existence in the send transaction; schema validation rejects structural errors, while ownership mismatches remain non-blocking warnings. There is no separate validation endpoint in this first pass.
+- [x] `createAndRequest`: one DB transaction creates participants + items directly in status `REQUESTED` (no intermediate draft). Notification enqueue failures after commit are logged and surfaced without returning success, as specified by ADR 0004.
+- [x] Authorization: requesting user must own the creator team; all participating teams must be active.
+- [ ] Verify the Phase 0 stubs are replaced and run the DAO unit + route integration tests per `docs/testing/README.md`. DAO unit tests, server typecheck/build, and route integration test coverage are in place; integration execution is pending a valid `tests/.env` and test-database configuration. Republish trpc-types only if types change.
 
 ### Phase 5: Notifications (after Phase 4 `createAndRequest`)
 
-- [ ] After the transaction commits, enqueue the same trade-request notifications as the legacy flow: Oban email + Discord DM via `ObanDAO`, gated by `userSettings`. No Slack/Bull jobs for builder-created trades.
+- [x] After the transaction commits, enqueue the same trade-request notifications as the legacy flow: Oban email + Discord DM via `ObanDAO`, gated by `userSettings`. No Slack/Bull jobs for builder-created trades.
 - [ ] Verify TradeMachineEx `EmailWorker` (`trade_request`) and `DiscordWorker` (`trade_request_dm`) handle multi-team trades. No Ex changes expected; add Ex tests only if email/DM content should mention ownership warnings.
 
 ### Phase 6: Rollout

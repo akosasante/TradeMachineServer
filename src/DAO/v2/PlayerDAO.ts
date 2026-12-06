@@ -31,6 +31,7 @@ export default class PlayerDAO {
         search?: string;
         league?: PlayerLeagueLevel;
         ownerTeamIds?: string[];
+        preferredOwnerTeamId?: string;
         skip?: number;
         take?: number;
     }): Promise<{ players: PlayerWithTeam[]; total: number }> {
@@ -43,12 +44,63 @@ export default class PlayerDAO {
             where.leagueTeamId = { in: opts.ownerTeamIds };
         }
 
+        const skip = opts?.skip ?? 0;
+        const take = opts?.take ?? 50;
+        const orderBy: Prisma.PlayerOrderByWithRelationInput[] = [{ name: "asc" }, { id: "asc" }];
+
+        if (opts?.preferredOwnerTeamId) {
+            const preferredWhere: Prisma.PlayerWhereInput = {
+                AND: [where, { leagueTeamId: opts.preferredOwnerTeamId }],
+            };
+            const otherOwnersWhere: Prisma.PlayerWhereInput = {
+                AND: [
+                    where,
+                    {
+                        OR: [{ leagueTeamId: { not: opts.preferredOwnerTeamId } }, { leagueTeamId: null }],
+                    },
+                ],
+            };
+            const [totalCount, preferredTotal] = await Promise.all([
+                this.playerDb.count({ where }),
+                this.playerDb.count({ where: preferredWhere }),
+            ]);
+            const preferredSkip = Math.min(skip, preferredTotal);
+            const preferredTake = Math.min(take, Math.max(0, preferredTotal - skip));
+            const otherSkip = Math.max(0, skip - preferredTotal);
+            const otherTake = take - preferredTake;
+            const [preferredPlayers, otherPlayers] = await Promise.all([
+                preferredTake > 0
+                    ? this.playerDb.findMany({
+                          where: preferredWhere,
+                          orderBy,
+                          skip: preferredSkip,
+                          take: preferredTake,
+                          include: playerOwnerTeamInclude,
+                      })
+                    : Promise.resolve([]),
+                otherTake > 0
+                    ? this.playerDb.findMany({
+                          where: otherOwnersWhere,
+                          orderBy,
+                          skip: otherSkip,
+                          take: otherTake,
+                          include: playerOwnerTeamInclude,
+                      })
+                    : Promise.resolve([]),
+            ]);
+
+            return {
+                players: [...preferredPlayers, ...otherPlayers] as unknown as PlayerWithTeam[],
+                total: totalCount,
+            };
+        }
+
         const [players, total] = await Promise.all([
             this.playerDb.findMany({
                 where,
-                orderBy: { name: "asc" },
-                skip: opts?.skip ?? 0,
-                take: opts?.take ?? 50,
+                orderBy,
+                skip,
+                take,
                 include: playerOwnerTeamInclude,
             }),
             this.playerDb.count({ where }),

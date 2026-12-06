@@ -293,13 +293,70 @@ describe("[PRISMA] DraftPickDAO", () => {
                         originalOwnerId: someId,
                         currentOwnerId: otherId,
                     }),
-                    orderBy: [{ season: "desc" }, { round: "asc" }],
+                    orderBy: [{ season: "desc" }, { round: "asc" }, { pickNumber: "asc" }, { id: "asc" }],
                     skip: 0,
                     take: 10,
                     include: expectedInclude,
                 })
             );
             expect(result).toEqual({ picks: [pick], total: 1 });
+        });
+
+        it("returns preferred-owner picks first and retains picks with other or unknown owners", async () => {
+            const preferredOwnerTeamId = uuid();
+            const preferred = makePick({ currentOwnerId: preferredOwnerTeamId });
+            const other = makePick({ currentOwnerId: uuid() });
+            const unknown = makePick({ currentOwnerId: null });
+            delete process.env.DRAFT_PICKS_TRADEABLE_FROM;
+            prisma.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1);
+            prisma.findMany.mockResolvedValueOnce([preferred] as any).mockResolvedValueOnce([other, unknown] as any);
+
+            const result = await dao.searchEligiblePicks({ preferredOwnerTeamId, take: 3 });
+
+            expect(prisma.count).toHaveBeenNthCalledWith(1, { where: {} });
+            expect(prisma.count).toHaveBeenNthCalledWith(2, {
+                where: { AND: [{}, { currentOwnerId: preferredOwnerTeamId }] },
+            });
+            expect(prisma.findMany).toHaveBeenNthCalledWith(
+                1,
+                expect.objectContaining({
+                    where: { AND: [{}, { currentOwnerId: preferredOwnerTeamId }] },
+                    skip: 0,
+                    take: 1,
+                })
+            );
+            expect(prisma.findMany).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({
+                    where: {
+                        AND: [
+                            {},
+                            {
+                                OR: [{ currentOwnerId: { not: preferredOwnerTeamId } }, { currentOwnerId: null }],
+                            },
+                        ],
+                    },
+                    skip: 0,
+                    take: 2,
+                })
+            );
+            expect(result).toEqual({ picks: [preferred, other, unknown], total: 3 });
+        });
+
+        it("applies skip across the preferred-owner and other-owner result groups", async () => {
+            const preferredOwnerTeamId = uuid();
+            const preferredSecond = makePick({ currentOwnerId: preferredOwnerTeamId });
+            const otherFirst = makePick({ currentOwnerId: uuid() });
+            delete process.env.DRAFT_PICKS_TRADEABLE_FROM;
+            prisma.count.mockResolvedValueOnce(4).mockResolvedValueOnce(2);
+            prisma.findMany.mockResolvedValueOnce([preferredSecond] as any).mockResolvedValueOnce([otherFirst] as any);
+
+            const result = await dao.searchEligiblePicks({ preferredOwnerTeamId, skip: 1, take: 2 });
+
+            expect(prisma.findMany).toHaveBeenNthCalledWith(1, expect.objectContaining({ skip: 1, take: 1 }));
+            expect(prisma.findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({ skip: 0, take: 1 }));
+            expect(result.picks).toEqual([preferredSecond, otherFirst]);
+            expect(result.total).toBe(4);
         });
 
         it("partial filters — season and type only; round, ownerIds absent from where", async () => {
