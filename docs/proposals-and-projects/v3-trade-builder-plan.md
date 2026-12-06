@@ -214,7 +214,7 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 - [x] Validation: `createAndRequest` validates active participants and asset existence in the send transaction; schema validation rejects structural errors, while ownership mismatches remain non-blocking warnings. There is no separate validation endpoint in this first pass.
 - [x] `createAndRequest`: one DB transaction creates participants + items directly in status `REQUESTED` (no intermediate draft). Notification enqueue failures after commit are logged and surfaced without returning success, as specified by ADR 0004.
 - [x] Authorization: requesting user must own the creator team; all participating teams must be active.
-- [ ] Verify the Phase 0 stubs are replaced and run the DAO unit + route integration tests per `docs/testing/README.md`. DAO unit tests, server typecheck/build, and route integration test coverage are in place; integration execution is pending a valid `tests/.env` and test-database configuration. Republish trpc-types only if types change.
+- [x] Replace the Phase 0 stubs and run DAO unit and route integration tests. The full server suite passed against isolated test services (94 suites, 1,093 tests passed, 4 skipped); build, typecheck, and lint also passed. Republish trpc-types only if types change.
 
 ### Phase 5: Notifications (after Phase 4 `createAndRequest`)
 
@@ -238,7 +238,7 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 - **Ownership confirmation:** the picker allows mismatched or unknown-owner assets to be added immediately and surfaces warnings in Review. This intentionally replaces the originally proposed add-time confirmation.
 - **Notification preview:** `TradeReviewSummary` shows teams' gets/sends and ownership warnings, but does not preview notification recipients or preferences. Keep this as follow-up work when integrating the real flow.
 - **Additional client branch scope:** the Phase 1 branch also refactors shared button/search-input components used by existing screens, adjusts shared radius tokens, updates Node/MSW/package tooling, and adds the trade-builder design guide. Review these cross-cutting changes along with the builder components.
-- **Merge state:** client PRs #14, #15, and #16 are open and stacked in that order. Phase 3 integration and the mock-session fix are pushed. Server Phase 0 is on an unmerged feature branch and its builder procedures are stubs. Real backend implementation is not part of Phase 3.
+- **Merge state:** client PRs #14, #15, and #16 are open and stacked in that order. Phase 3 integration and the mock-session fix are pushed. Server Phase 0 PR #212 contains the builder contract and stubs; Phase 4 PR #213 is stacked on it and implements the backend. Real backend implementation is not part of Phase 3.
 - **Release safety:** `v3UiBeta` also controls existing V3 functionality and is not a builder-specific kill switch. Do not expose the builder to real users until an appropriate release control and working backend are available.
 
 ## Backend vs frontend work
