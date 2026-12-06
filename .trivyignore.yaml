@@ -44,3 +44,173 @@ vulnerabilities:
       purls: ["pkg:npm/multer@1.3.0"]
       expired_at: 2027-03-05
       statement: "Koa-only dependency of routing-controllers; this server uses Express."
+    - id: CVE-2026-44902
+      paths: ["package-lock.json"]
+      purls:
+          [
+              "pkg:npm/%40opentelemetry/auto-instrumentations-node@0.64.6",
+              "pkg:npm/%40opentelemetry/exporter-prometheus@0.205.0",
+              "pkg:npm/%40opentelemetry/sdk-node@0.205.0",
+          ]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept telemetry risk pending coordinated OpenTelemetry upgrade."
+    - id: CVE-2026-59892
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/%40opentelemetry/propagator-jaeger@2.1.0"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept telemetry risk pending coordinated OpenTelemetry upgrade."
+    - id: CVE-2025-27152
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-25639
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-42033
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-42035
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-42039
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-42043
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-44486
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-44487
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-44492
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-44495
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2026-44496
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/axios@0.21.4", "pkg:npm/axios@0.27.2"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept HTTP client risk pending Axios and Slack upgrades."
+    - id: CVE-2022-24434
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/dicer@0.2.5"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept multipart parser risk pending Express upload migration."
+    - id: CVE-2025-47935
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2025-47944
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2025-48997
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2025-7338
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2026-2359
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2026-3304
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2026-3520
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2026-5079
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2026-77078
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2026-82333
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/multer@1.4.4"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept Express upload risk pending Multer upgrade and route migration."
+    - id: CVE-2025-14874
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/nodemailer@6.10.1"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept email parsing risk pending mailer and template dependency upgrades."
+    - id: CVE-2026-82659
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/nodemailer@6.10.1", "pkg:npm/nodemailer@7.0.13"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept email parsing risk pending mailer and template dependency upgrades."
+    - id: CVE-2026-82662
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/nodemailer@6.10.1", "pkg:npm/nodemailer@7.0.13"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept email transport risk pending mailer and template dependency upgrades."
+    - id: GHSA-2x7j-588g-ccc2
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/nodemailer@6.10.1", "pkg:npm/nodemailer@7.0.13"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept email parsing risk pending mailer and template dependency upgrades."
+    - id: GHSA-v53p-9fqp-m79j
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/nodemailer@6.10.1", "pkg:npm/nodemailer@7.0.13"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept email parsing risk pending mailer and template dependency upgrades."
+    - id: GHSA-f88m-g3jw-g9cj
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/sharp@0.32.6"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept image processing risk pending custom-fonts-in-emails upgrade."
+    - id: GHSA-rgj7-g3m4-5g8c
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/sharp@0.32.6"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept image processing risk pending custom-fonts-in-emails upgrade."
+    - id: GHSA-wq5f-xc86-pv6w
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/sharp@0.32.6"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept image processing risk pending custom-fonts-in-emails upgrade."
+    - id: CVE-2026-41907
+      paths: ["package-lock.json"]
+      purls: ["pkg:npm/uuid@8.3.2", "pkg:npm/uuid@9.0.1"]
+      expired_at: 2027-03-05
+      statement: "Temporarily accept UUID buffer risk pending UUID upgrade and Bull replacement."

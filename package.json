@@ -71,7 +71,10 @@
     },
     "overrides": {
         "preview-email": {
-            "mailparser": "3.9.3"
+            "mailparser": {
+                ".": "3.9.3",
+                "linkify-it": "5.0.2"
+            }
         }
     },
     "devDependencies": {
