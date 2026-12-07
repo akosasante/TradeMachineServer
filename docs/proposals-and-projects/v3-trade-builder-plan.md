@@ -1,13 +1,13 @@
 # V3 Trade Builder Migration Plan
 
-**Status:** Phase 0 and client Phases 1–3 are implemented on unmerged feature branches.
+**Status:** Server Phases 0 and 4 and client Phases 1–3 are implemented and deployed to staging; their feature PRs remain unmerged to `main`. Phase 5 has notification rendering tests and partial live verification.
 Notification preview remains a follow-up; current search and ownership-warning presentation intentionally differs from the original proposal.
 **Created:** 2026-11-09
 **Repos:** NewTradeMachineClient, TradeMachineServer, TradeMachineEx (verification only)
 
 Replace the legacy Vue 2 `/make_trade` stepper with a V3 builder in NewTradeMachineClient, backed by tRPC `/v2` procedures and Prisma v2 DAOs. The builder uses two destination-focused columns ("what each team gets"), asset pickers, and a Build → Review → Send flow. Saved drafts remain planned for V3, but are excluded from the initial first pass.
 
-This is a living plan to follow across sessions. Checked items include work verified on the server Phase 0 branch and client Phase 1–3 branches; the branches are not yet merged to their repos' `main`. Related: [ADR 0003](../adr/0003-trade-builder-v2-daos.md), [ADR 0004](../adr/0004-v3-trade-builder-first-pass-contract.md), [ADR 0005](../adr/0005-trpc-pagination-conventions.md), [trade-builder-api-proposal.md](./trade-builder-api-proposal.md), [ADR 0002](../adr/0002-staff-trade-search-postgres-structured.md).
+This is a living plan to follow across sessions. Checked items distinguish implemented work and specific verification from the remaining release and QA work. Related: [ADR 0003](../adr/0003-trade-builder-v2-daos.md), [ADR 0004](../adr/0004-v3-trade-builder-first-pass-contract.md), [ADR 0005](../adr/0005-trpc-pagination-conventions.md), [trade-builder-api-proposal.md](./trade-builder-api-proposal.md), [ADR 0002](../adr/0002-staff-trade-search-postgres-structured.md).
 
 ## Decisions so far
 
@@ -206,7 +206,9 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
   - [x] Mobile-viewport run of the main path.
   - [x] Leaving with unsent changes.
 - [x] Manually exercise the actual local MSW service worker for login/session and desktop/mobile builder search, ownership warning, review, and mock send.
-- [ ] Verify a deployed Phase 3 preview: GitHub has not reported a Netlify deploy-preview status for PR #16.
+- [x] Deploy the builder to the [staging branch site](https://staging--ffftemp.netlify.app/trades/new) and exercise it against the staging backend.
+- [x] Manually test a two-person trade on desktop and mobile in staging.
+- [ ] Verify a separate Netlify deploy preview for PR #16; staging is a branch deploy, not evidence of a PR deploy preview.
 
 ### Phase 4: Server implementation (after Phase 0; can overlap Phases 1–3)
 
@@ -219,7 +221,11 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 ### Phase 5: Notifications (after Phase 4 `createAndRequest`)
 
 - [x] After the transaction commits, enqueue the same trade-request notifications as the legacy flow: Oban email + Discord DM via `ObanDAO`, gated by `userSettings`. No Slack/Bull jobs for builder-created trades.
-- [ ] Verify TradeMachineEx `EmailWorker` (`trade_request`) and `DiscordWorker` (`trade_request_dm`) handle multi-team trades. No Ex changes expected; add Ex tests only if email/DM content should mention ownership warnings.
+- [x] Add TradeMachineEx email and Discord DM rendering tests for a three-team trade with cross-team transfers (PR #31; 25 targeted tests passed). Ownership warnings remain in builder Review, not notification content.
+- [x] Verify staging email delivery and accept, decline, and submit actions from email links for a two-person trade; verify tradebot DMs for a user with Discord notifications enabled.
+- [x] Verify staging proposal email delivery for all recipients of a four-team trade.
+- [ ] Verify a multi-team request DM end to end, including a cross-team transfer. The rendering tests do not verify deployed worker delivery.
+- [ ] Verify a multi-team trade with an ownership mismatch in builder Review and the existing Trade Review page.
 
 ### Phase 6: Rollout
 
@@ -238,7 +244,7 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 - **Ownership confirmation:** the picker allows mismatched or unknown-owner assets to be added immediately and surfaces warnings in Review. This intentionally replaces the originally proposed add-time confirmation.
 - **Notification preview:** `TradeReviewSummary` shows teams' gets/sends and ownership warnings, but does not preview notification recipients or preferences. Keep this as follow-up work when integrating the real flow.
 - **Additional client branch scope:** the Phase 1 branch also refactors shared button/search-input components used by existing screens, adjusts shared radius tokens, updates Node/MSW/package tooling, and adds the trade-builder design guide. Review these cross-cutting changes along with the builder components.
-- **Merge state:** client PRs #14, #15, and #16 are open and stacked in that order. Phase 3 integration and the mock-session fix are pushed. Server Phase 0 PR #212 contains the builder contract and stubs; Phase 4 PR #213 is stacked on it and implements the backend. Real backend implementation is not part of Phase 3.
+- **Merge and staging state:** client PRs #14, #15, and #16 are stacked; server Phase 4 PR #213 is stacked on Phase 0 PR #212. Server staging includes merge `650a2176` and client staging includes merge `9ba4057`; these staging merges do not merge the feature PRs to `main`. TradeMachineEx PR #31 adds tests but no worker behavior changes; the deployed service processes both staging and production queues.
 - **Release safety:** `v3UiBeta` also controls existing V3 functionality and is not a builder-specific kill switch. Do not expose the builder to real users until an appropriate release control and working backend are available.
 
 ## Backend vs frontend work
@@ -269,10 +275,12 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 
 ## Verification
 
-1. Each phase ends with its tests passing: component tests and stories (1), store/composable unit tests (2), mock-handler tests plus Playwright with intercepted API responses (3), server unit + integration tests (4), Oban job assertions in integration tests (5). Phase 3 also had a separate manual browser check using the actual local MSW worker.
+1. Each phase ends with its tests passing: component tests and stories (1), store/composable unit tests (2), mock-handler tests plus Playwright with intercepted API responses (3), server unit + integration tests (4), Oban job assertions in integration tests (5). Phase 3 also had a separate manual browser check using the actual local MSW worker. Ex rendering tests passed; the DB-backed worker integration tests were not run locally, and PR #31's CI setup needs attention.
 2. Contract check: the client type-checks against the published `@akosasante/trpc-types` version.
 3. Search performance: check query plans for representative player searches with and without a preferred owner. Consider `pg_trgm` only if consistently slow.
-4. Manual staging check: send a three-team trade with an ownership mismatch; confirm email, Discord DM, and how it renders on the existing Trade Review page.
+4. Manual staging checks reported by the project owner: a two-person trade on desktop and mobile, receiving emails and accepting / declining / submitting from email links, and Discord DMs for a user with Discord notifications enabled. A four-team trade reached proposal email delivery for all recipients. These do not establish the remaining cross-team DM or ownership-mismatch cases.
+5. Remaining manual staging check: send a multi-team trade with a cross-team transfer and an ownership mismatch; confirm the Review warning, proposal email and Discord DM content / delivery, and rendering on the existing Trade Review page. Use staging test accounts and Discord IDs; staging email uses an override, but Discord DMs can reach real users.
+6. Staging's client API proxy shares a hostname with production; upstream Nginx routes by `Referer` and defaults to production for missing or unmatched referrers. Verify real browser requests reach staging before writes.
 
 ## Resolved questions
 
