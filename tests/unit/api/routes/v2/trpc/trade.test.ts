@@ -16,7 +16,7 @@ import type { PrismaTrade } from "../../../../../../src/DAO/v2/TradeDAO";
 jest.mock("../../../../../../src/utils/tracing", () => ({
     createSpanFromRequest: jest.fn(() => ({
         span: { setAttributes: jest.fn(), addEvent: jest.fn(), setStatus: jest.fn() },
-        context: {},
+        context: jest.requireActual<typeof import("@opentelemetry/api")>("@opentelemetry/api").ROOT_CONTEXT,
     })),
     finishSpanWithStatusCode: jest.fn(),
     addSpanAttributes: jest.fn(),

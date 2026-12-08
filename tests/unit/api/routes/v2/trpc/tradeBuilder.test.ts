@@ -1,18 +1,17 @@
-import { PickLeagueLevel, PlayerLeagueLevel, UserRole } from "@prisma/client";
+import { PickLeagueLevel, PlayerLeagueLevel } from "@prisma/client";
 import { Request, Response } from "express";
-import { Session } from "express-session";
 import { mockDeep } from "jest-mock-extended";
 import { v4 as uuid } from "uuid";
 import { z } from "zod";
 import { ExtendedPrismaClient } from "../../../../../../src/bootstrap/prisma-db";
-import UserDAO, { PublicUser } from "../../../../../../src/DAO/v2/UserDAO";
+import UserDAO from "../../../../../../src/DAO/v2/UserDAO";
 import { Context, createCallerFactory } from "../../../../../../src/api/routes/v2/utils/trpcHelpers";
 import { tradeBuilderRouter, tradeBuilderSchemas } from "../../../../../../src/api/routes/v2/routers/tradeBuilder";
 
 jest.mock("../../../../../../src/utils/tracing", () => ({
     createSpanFromRequest: jest.fn(() => ({
         span: { setAttributes: jest.fn(), addEvent: jest.fn(), setStatus: jest.fn() },
-        context: {},
+        context: jest.requireActual<typeof import("@opentelemetry/api")>("@opentelemetry/api").ROOT_CONTEXT,
     })),
     finishSpanWithStatusCode: jest.fn(),
     addSpanAttributes: jest.fn(),
@@ -149,21 +148,12 @@ describe("trade builder contract", () => {
         expect(tradeBuilderSchemas.createAndRequestOutputSchema.parse({ tradeId: uuid() })).toHaveProperty("tradeId");
     });
 
-    it("fails explicitly until createAndRequest is implemented", async () => {
-        const userId = uuid();
-        const user = {
-            id: userId,
-            role: UserRole.OWNER,
-            isAdmin: () => false,
-        } as unknown as PublicUser;
-        const userDao = mockDeep<UserDAO>();
-        userDao.getUserById.mockResolvedValue(user);
+    it("rejects unauthenticated createAndRequest calls", async () => {
         const context = {
             req: mockDeep<Request>(),
             res: mockDeep<Response>(),
-            session: { user: userId } as Session & { user?: string },
             prisma: mockDeep<ExtendedPrismaClient>(),
-            userDao,
+            userDao: mockDeep<UserDAO>(),
         } as Context;
         const caller = createCallerFactory(tradeBuilderRouter)(context);
 
@@ -179,6 +169,6 @@ describe("trade builder contract", () => {
                     },
                 ],
             })
-        ).rejects.toMatchObject({ code: "NOT_IMPLEMENTED" });
+        ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     });
 });

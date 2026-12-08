@@ -27,6 +27,7 @@ ADR 0003 records a broader draft-based implementation: create/edit a `DRAFT`, th
 - Mount builder procedures under `trades.builder.*`, inside the existing trade router.
 - Define search procedures for teams, players, and picks. Preferred recorded ownership affects ranking/grouping only; it does not filter other matches from a typed search.
 - Do not add a separate `validate` endpoint in the first pass. The current structural checks (minimum teams/assets, no self-transfer, and no duplicate asset) are client-computable, and ownership warnings derive from the search result's recorded-owner data. `createAndRequest` must still run authoritative server validation before persistence.
+- Review shows each team's transfers and ownership warnings; a pre-send preview of recipients' notification channels or preferences is out of scope. ADR 0003's broader `/review` proposal does not require that preview for this flow.
 - If future server-only checks need previewing, add a validation procedure at the Review step and share its validator with the send path. Never treat a preview result as a send guarantee; always revalidate in the mutation to avoid stale/TOCTOU results.
 
 ### Send and notification semantics

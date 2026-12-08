@@ -12,6 +12,21 @@ TypeScript backend server for the TradeMachine fantasy baseball trading platform
 - **OpenTelemetry** distributed tracing and observability
 - **Docker** development and deployment
 
+## V3 Trade Builder
+
+The V3 client uses authenticated `trades.builder.*` tRPC procedures to search
+teams and assets and create and request a trade in one operation. The initial
+flow has no saved drafts; ownership mismatches are non-blocking warnings.
+Request emails and Discord DMs are enqueued for TradeMachineEx according to
+recipient notification settings.
+
+The client uses the shared `v3UiBeta` allowlist, configured by
+`V3_TRADE_LINK_EMAIL_ALLOWLIST`, rather than a builder-specific release switch.
+The builder API itself requires authentication but is not gated by that UI flag.
+See the [first-pass contract](docs/adr/0004-v3-trade-builder-first-pass-contract.md)
+and [cross-repo plan](docs/proposals-and-projects/v3-trade-builder-plan.md) for
+authorization, notification semantics, staging verification, and rollout.
+
 ## 🚀 Quick Start
 
 ### 1. **Start Shared Infrastructure** (Required First Step)

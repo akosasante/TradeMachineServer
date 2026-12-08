@@ -1,13 +1,13 @@
 # V3 Trade Builder Migration Plan
 
-**Status:** Phase 0 and client Phases 1–3 are implemented on unmerged feature branches.
-Notification preview remains a follow-up; current search and ownership-warning presentation intentionally differs from the original proposal.
+**Status:** Server Phases 0 and 4 and client Phases 1–3 are implemented and deployed to staging; their feature PRs remain unmerged to `main`. Phase 5 has notification rendering tests and partial live verification.
+Notification recipient/channel preview is out of scope; current search and ownership-warning presentation intentionally differs from the original proposal.
 **Created:** 2026-11-09
 **Repos:** NewTradeMachineClient, TradeMachineServer, TradeMachineEx (verification only)
 
 Replace the legacy Vue 2 `/make_trade` stepper with a V3 builder in NewTradeMachineClient, backed by tRPC `/v2` procedures and Prisma v2 DAOs. The builder uses two destination-focused columns ("what each team gets"), asset pickers, and a Build → Review → Send flow. Saved drafts remain planned for V3, but are excluded from the initial first pass.
 
-This is a living plan to follow across sessions. Checked items include work verified on the server Phase 0 branch and client Phase 1–3 branches; the branches are not yet merged to their repos' `main`. Related: [ADR 0003](../adr/0003-trade-builder-v2-daos.md), [ADR 0004](../adr/0004-v3-trade-builder-first-pass-contract.md), [ADR 0005](../adr/0005-trpc-pagination-conventions.md), [trade-builder-api-proposal.md](./trade-builder-api-proposal.md), [ADR 0002](../adr/0002-staff-trade-search-postgres-structured.md).
+This is a living plan to follow across sessions. Checked items distinguish implemented work and specific verification from the remaining release and QA work. Related: [ADR 0003](../adr/0003-trade-builder-v2-daos.md), [ADR 0004](../adr/0004-v3-trade-builder-first-pass-contract.md), [ADR 0005](../adr/0005-trpc-pagination-conventions.md), [trade-builder-api-proposal.md](./trade-builder-api-proposal.md), [ADR 0002](../adr/0002-staff-trade-search-postgres-structured.md).
 
 ## Decisions so far
 
@@ -183,7 +183,6 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
   - [x] `AssetResultRow` — Add / Added / "already going to Team C" states, recorded-owner note.
 - Ownership mismatches and unknown owners are flagged in Review rather than requiring an add-time confirmation.
 - [x] `TradeReviewSummary` — every team's gets/sends and ownership warnings.
-  - [ ] Notification preview in Review.
 - [x] `MobileReceivingTeamSelector`, `AssetPickerSheet`.
 
 ### Phase 2: State and data (after Phase 0 contract; parallel with Phase 1)
@@ -206,27 +205,35 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
   - [x] Mobile-viewport run of the main path.
   - [x] Leaving with unsent changes.
 - [x] Manually exercise the actual local MSW service worker for login/session and desktop/mobile builder search, ownership warning, review, and mock send.
-- [ ] Verify a deployed Phase 3 preview: GitHub has not reported a Netlify deploy-preview status for PR #16.
+- [x] Deploy the builder to the [staging branch site](https://staging--ffftemp.netlify.app/trades/new) and exercise it against the staging backend.
+- [x] Manually test a two-person trade on desktop and mobile in staging.
+- [ ] Verify a separate Netlify deploy preview for PR #16; staging is a branch deploy, not evidence of a PR deploy preview.
 
 ### Phase 4: Server implementation (after Phase 0; can overlap Phases 1–3)
 
-- [ ] Search: extend `PlayerDAO.searchPlayers` and `DraftPickDAO.searchEligiblePicks` so the preferred owner's assets rank first without filtering others out (ordering expression, or two queries: preferred owner, then everyone else).
-- [ ] Validation: extend `tradeValidator` to authoritatively validate the proposed trade during `createAndRequest`; return structural errors and treat ownership mismatches as non-blocking warnings. There is no separate validation endpoint in this first pass.
-- [ ] `createAndRequest`: one DB transaction creating participants + items directly in status `REQUESTED` (do not create an intermediate draft). Implement transaction-safe writes instead of chaining `createDraft` + `requestTrade`; ensure notification enqueue failures after commit are surfaced and recoverable, as specified by ADR 0004.
-- [ ] Authorization: requesting user must own the creator team; all participating teams must be active.
-- [ ] Replace Phase 0 stubs; DAO unit + integration tests per `docs/testing/README.md`. Republish trpc-types only if types change.
+- [x] Search: extend `PlayerDAO.searchPlayers` and `DraftPickDAO.searchEligiblePicks` so the preferred owner's assets rank first without filtering others out (ordering expression, or two queries: preferred owner, then everyone else).
+- [x] Validation: `createAndRequest` validates active participants and asset existence in the send transaction; schema validation rejects structural errors, while ownership mismatches remain non-blocking warnings. There is no separate validation endpoint in this first pass.
+- [x] `createAndRequest`: one DB transaction creates participants + items directly in status `REQUESTED` (no intermediate draft). Notification enqueue failures after commit are logged and surfaced without returning success, as specified by ADR 0004.
+- [x] Authorization: requesting user must own the creator team; all participating teams must be active.
+- [x] Replace the Phase 0 stubs and run DAO unit and route integration tests. The full server suite passed against isolated test services (94 suites, 1,093 tests passed, 4 skipped); build, typecheck, and lint also passed. Republish trpc-types only if types change.
 
 ### Phase 5: Notifications (after Phase 4 `createAndRequest`)
 
-- [ ] After the transaction commits, enqueue the same trade-request notifications as the legacy flow: Oban email + Discord DM via `ObanDAO`, gated by `userSettings`. No Slack/Bull jobs for builder-created trades.
-- [ ] Verify TradeMachineEx `EmailWorker` (`trade_request`) and `DiscordWorker` (`trade_request_dm`) handle multi-team trades. No Ex changes expected; add Ex tests only if email/DM content should mention ownership warnings.
+- [x] After the transaction commits, enqueue the same trade-request notifications as the legacy flow: Oban email + Discord DM via `ObanDAO`, gated by `userSettings`. No Slack/Bull jobs for builder-created trades.
+- [x] Add TradeMachineEx email and Discord DM rendering tests for a three-team trade with cross-team transfers (PR #31; 25 targeted tests passed). Ownership warnings remain in builder Review, not notification content.
+- [x] Verify staging email delivery and accept, decline, and submit actions from email links for a two-person trade; verify tradebot DMs for a user with Discord notifications enabled.
+- [x] Verify staging proposal email delivery for all recipients of a four-team trade.
+- [ ] Verify a multi-team request DM end to end, including a cross-team transfer. The rendering tests do not verify deployed worker delivery.
+- [ ] Verify a multi-team trade with an ownership mismatch in builder Review and the existing Trade Review page.
 
 ### Phase 6: Rollout
 
 - [x] Route the shared navigation's "Request trade" action to `/trades/new` for beta users and through legacy SSO for others.
-- [ ] Establish a safe builder-specific release control and working backend before exposing the builder to real users; the existing `v3UiBeta` gate is shared with other V3 functionality.
-- [ ] Watch tracing spans/logs for builder procedures (search latency, send failures).
-- [ ] Make V3 the default; keep `/make_trade` as fallback for one cycle, then remove.
+- [ ] Before releasing the beta client, deploy and verify the working backend. The owner accepts that the shared `v3UiBeta` gate grants existing beta users builder access.
+- [ ] Verify cross-service traces, correlated logs, search/send latency and errors, and notification queue/worker health in Grafana using safe staging traffic.
+- [ ] Document and validate recovery for ambiguous sends and partial notification enqueue failures, plus a client rollback that does not disable unrelated V3 functionality.
+
+Making V3 the default for everyone and eventually removing `/make_trade` are outside the current beta release scope and require a separate decision.
 
 ## Implementation notes and deviations
 
@@ -236,10 +243,10 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 - **Search presentation:** unfiltered browsing includes other owners' assets, and results are flat rather than grouped by recorded owner. This is the agreed current UX.
 - **Mock submission:** the mock returns a trade ID but does not persist the trade; real persistence and notifications remain Phases 4–5.
 - **Ownership confirmation:** the picker allows mismatched or unknown-owner assets to be added immediately and surfaces warnings in Review. This intentionally replaces the originally proposed add-time confirmation.
-- **Notification preview:** `TradeReviewSummary` shows teams' gets/sends and ownership warnings, but does not preview notification recipients or preferences. Keep this as follow-up work when integrating the real flow.
+- **Notification preview:** `TradeReviewSummary` shows teams' gets/sends and ownership warnings. A preview of notification recipients or channels is out of scope.
 - **Additional client branch scope:** the Phase 1 branch also refactors shared button/search-input components used by existing screens, adjusts shared radius tokens, updates Node/MSW/package tooling, and adds the trade-builder design guide. Review these cross-cutting changes along with the builder components.
-- **Merge state:** client PRs #14, #15, and #16 are open and stacked in that order. Phase 3 integration and the mock-session fix are pushed. Server Phase 0 is on an unmerged feature branch and its builder procedures are stubs. Real backend implementation is not part of Phase 3.
-- **Release safety:** `v3UiBeta` also controls existing V3 functionality and is not a builder-specific kill switch. Do not expose the builder to real users until an appropriate release control and working backend are available.
+- **Merge and staging state:** client PRs #14, #15, and #16 are stacked; server Phase 4 PR #213 is stacked on Phase 0 PR #212. Server staging includes merge `650a2176` and client staging includes merge `9ba4057`; these staging merges do not merge the feature PRs to `main`. TradeMachineEx PR #31 also includes tracing and logging fixes; the deployed service processes both staging and production queues.
+- **Release safety:** `v3UiBeta` also controls existing V3 functionality and is not a builder-specific kill switch. The owner accepts this shared beta audience; verify the backend first and retain an independent client deployment rollback. The authenticated builder API is not gated by this UI flag.
 
 ## Backend vs frontend work
 
@@ -252,7 +259,7 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 | Search | Debounce, paging, flat display | Owner-first ranking, filters, paging | — |
 | Validation | Instant client-side checks | Authoritative check before saving | — |
 | Persistence | — | Single transaction: create + request | — |
-| Notifications | Notification preview in Review | Enqueue Oban jobs, respect user settings | Probably none; verify |
+| Notifications | Review shows trade details, not notification preferences | Enqueue Oban jobs, respect user settings | Verify worker rendering and delivery |
 
 ## Relevant files
 
@@ -269,10 +276,13 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 
 ## Verification
 
-1. Each phase ends with its tests passing: component tests and stories (1), store/composable unit tests (2), mock-handler tests plus Playwright with intercepted API responses (3), server unit + integration tests (4), Oban job assertions in integration tests (5). Phase 3 also had a separate manual browser check using the actual local MSW worker.
+1. Each phase ends with its tests passing: component tests and stories (1), store/composable unit tests (2), mock-handler tests plus Playwright with intercepted API responses (3), server unit + integration tests (4), Oban job assertions in integration tests (5). Phase 3 also had a separate manual browser check using the actual local MSW worker. Ex rendering tests passed; the DB-backed worker integration tests were not run locally, and PR #31's CI setup needs attention.
 2. Contract check: the client type-checks against the published `@akosasante/trpc-types` version.
 3. Search performance: check query plans for representative player searches with and without a preferred owner. Consider `pg_trgm` only if consistently slow.
-4. Manual staging check: send a three-team trade with an ownership mismatch; confirm email, Discord DM, and how it renders on the existing Trade Review page.
+4. Manual staging checks reported by the project owner: a two-person trade on desktop and mobile, receiving emails and accepting / declining / submitting from email links, and Discord DMs for a user with Discord notifications enabled. A four-team trade reached proposal email delivery for all recipients. These do not establish the remaining cross-team DM or ownership-mismatch cases.
+5. Remaining manual staging check: send a multi-team trade with a cross-team transfer and an ownership mismatch; confirm the Review warning, proposal email and Discord DM content / delivery, and rendering on the existing Trade Review page. Use staging test accounts and Discord IDs; staging email uses an override, but Discord DMs can reach real users.
+6. Staging's client API proxy shares a hostname with production; upstream Nginx routes by `Referer` and defaults to production for missing or unmatched referrers. Verify real browser requests reach staging before writes.
+7. Verify a sampled browser-to-server-to-Oban/Ex trace for request email and Discord DM, safe correlation logs, and observable request and queue health in Grafana. A missing trace is not proof of missing instrumentation without checking sampling and ingestion.
 
 ## Resolved questions
 
