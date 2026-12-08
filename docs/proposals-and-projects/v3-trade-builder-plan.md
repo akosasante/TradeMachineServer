@@ -1,7 +1,7 @@
 # V3 Trade Builder Migration Plan
 
 **Status:** Server Phases 0 and 4 and client Phases 1–3 are implemented and deployed to staging; their feature PRs remain unmerged to `main`. Phase 5 has notification rendering tests and partial live verification.
-Notification preview remains a follow-up; current search and ownership-warning presentation intentionally differs from the original proposal.
+Notification recipient/channel preview is out of scope; current search and ownership-warning presentation intentionally differs from the original proposal.
 **Created:** 2026-11-09
 **Repos:** NewTradeMachineClient, TradeMachineServer, TradeMachineEx (verification only)
 
@@ -183,7 +183,6 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
   - [x] `AssetResultRow` — Add / Added / "already going to Team C" states, recorded-owner note.
 - Ownership mismatches and unknown owners are flagged in Review rather than requiring an add-time confirmation.
 - [x] `TradeReviewSummary` — every team's gets/sends and ownership warnings.
-  - [ ] Notification preview in Review.
 - [x] `MobileReceivingTeamSelector`, `AssetPickerSheet`.
 
 ### Phase 2: State and data (after Phase 0 contract; parallel with Phase 1)
@@ -230,9 +229,11 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 ### Phase 6: Rollout
 
 - [x] Route the shared navigation's "Request trade" action to `/trades/new` for beta users and through legacy SSO for others.
-- [ ] Establish a safe builder-specific release control and working backend before exposing the builder to real users; the existing `v3UiBeta` gate is shared with other V3 functionality.
-- [ ] Watch tracing spans/logs for builder procedures (search latency, send failures).
-- [ ] Make V3 the default; keep `/make_trade` as fallback for one cycle, then remove.
+- [ ] Before releasing the beta client, deploy and verify the working backend. The owner accepts that the shared `v3UiBeta` gate grants existing beta users builder access.
+- [ ] Verify cross-service traces, correlated logs, search/send latency and errors, and notification queue/worker health in Grafana using safe staging traffic.
+- [ ] Document and validate recovery for ambiguous sends and partial notification enqueue failures, plus a client rollback that does not disable unrelated V3 functionality.
+
+Making V3 the default for everyone and eventually removing `/make_trade` are outside the current beta release scope and require a separate decision.
 
 ## Implementation notes and deviations
 
@@ -242,10 +243,10 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 - **Search presentation:** unfiltered browsing includes other owners' assets, and results are flat rather than grouped by recorded owner. This is the agreed current UX.
 - **Mock submission:** the mock returns a trade ID but does not persist the trade; real persistence and notifications remain Phases 4–5.
 - **Ownership confirmation:** the picker allows mismatched or unknown-owner assets to be added immediately and surfaces warnings in Review. This intentionally replaces the originally proposed add-time confirmation.
-- **Notification preview:** `TradeReviewSummary` shows teams' gets/sends and ownership warnings, but does not preview notification recipients or preferences. Keep this as follow-up work when integrating the real flow.
+- **Notification preview:** `TradeReviewSummary` shows teams' gets/sends and ownership warnings. A preview of notification recipients or channels is out of scope.
 - **Additional client branch scope:** the Phase 1 branch also refactors shared button/search-input components used by existing screens, adjusts shared radius tokens, updates Node/MSW/package tooling, and adds the trade-builder design guide. Review these cross-cutting changes along with the builder components.
-- **Merge and staging state:** client PRs #14, #15, and #16 are stacked; server Phase 4 PR #213 is stacked on Phase 0 PR #212. Server staging includes merge `650a2176` and client staging includes merge `9ba4057`; these staging merges do not merge the feature PRs to `main`. TradeMachineEx PR #31 adds tests but no worker behavior changes; the deployed service processes both staging and production queues.
-- **Release safety:** `v3UiBeta` also controls existing V3 functionality and is not a builder-specific kill switch. Do not expose the builder to real users until an appropriate release control and working backend are available.
+- **Merge and staging state:** client PRs #14, #15, and #16 are stacked; server Phase 4 PR #213 is stacked on Phase 0 PR #212. Server staging includes merge `650a2176` and client staging includes merge `9ba4057`; these staging merges do not merge the feature PRs to `main`. TradeMachineEx PR #31 also includes tracing and logging fixes; the deployed service processes both staging and production queues.
+- **Release safety:** `v3UiBeta` also controls existing V3 functionality and is not a builder-specific kill switch. The owner accepts this shared beta audience; verify the backend first and retain an independent client deployment rollback. The authenticated builder API is not gated by this UI flag.
 
 ## Backend vs frontend work
 
@@ -258,7 +259,7 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 | Search | Debounce, paging, flat display | Owner-first ranking, filters, paging | — |
 | Validation | Instant client-side checks | Authoritative check before saving | — |
 | Persistence | — | Single transaction: create + request | — |
-| Notifications | Notification preview in Review | Enqueue Oban jobs, respect user settings | Probably none; verify |
+| Notifications | Review shows trade details, not notification preferences | Enqueue Oban jobs, respect user settings | Verify worker rendering and delivery |
 
 ## Relevant files
 
@@ -281,6 +282,7 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 4. Manual staging checks reported by the project owner: a two-person trade on desktop and mobile, receiving emails and accepting / declining / submitting from email links, and Discord DMs for a user with Discord notifications enabled. A four-team trade reached proposal email delivery for all recipients. These do not establish the remaining cross-team DM or ownership-mismatch cases.
 5. Remaining manual staging check: send a multi-team trade with a cross-team transfer and an ownership mismatch; confirm the Review warning, proposal email and Discord DM content / delivery, and rendering on the existing Trade Review page. Use staging test accounts and Discord IDs; staging email uses an override, but Discord DMs can reach real users.
 6. Staging's client API proxy shares a hostname with production; upstream Nginx routes by `Referer` and defaults to production for missing or unmatched referrers. Verify real browser requests reach staging before writes.
+7. Verify a sampled browser-to-server-to-Oban/Ex trace for request email and Discord DM, safe correlation logs, and observable request and queue health in Grafana. A missing trace is not proof of missing instrumentation without checking sampling and ingestion.
 
 ## Resolved questions
 
