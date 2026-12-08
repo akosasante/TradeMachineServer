@@ -54,7 +54,7 @@ describe("Error handler middleware", () => {
         expect(response.json).toHaveBeenCalledWith(errorObjectExpect);
     });
     it("should call response with 400 and error object if QueryFailedError", () => {
-        const error = new QueryFailedError("queryString", [], {});
+        const error = new QueryFailedError("queryString", [], new Error("query failed"));
 
         errorHandler.error(error, request, response, next);
         expect(response.status).toHaveBeenCalledTimes(1);

@@ -45,8 +45,8 @@ export async function setupExpressApp(
     logger.debug("setting up consumers");
     const { setupEmailConsumers } = await import("../email/consumers");
     const { setupSlackConsumers } = await import("../slack/consumers");
-    setupEmailConsumers();
-    setupSlackConsumers();
+    await setupEmailConsumers();
+    await setupSlackConsumers();
     logger.debug("consumer setup complete");
 
     // Register routes and some global auth middlewares
@@ -212,6 +212,7 @@ export default async function startServer(): Promise<Server> {
             return new Promise<void>(resolve => {
                 if (!srv || !srv.listening) {
                     resolve();
+                    return;
                 }
                 return srv.close(err => {
                     if (err) {
