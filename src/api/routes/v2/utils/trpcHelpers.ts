@@ -1,8 +1,8 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import { Request, Response } from "express";
 import { Session } from "express-session";
-import { context } from "@opentelemetry/api";
-import type { Span } from "@opentelemetry/api";
+import { context, trace } from "@opentelemetry/api";
+import type { Context as TraceContext, Span } from "@opentelemetry/api";
 import { Prisma } from "@prisma/client";
 import { ExtendedPrismaClient } from "../../../../bootstrap/prisma-db";
 import Users from "../../../../DAO/v2/UserDAO";
@@ -175,10 +175,11 @@ const getTRPCErrorStatusCode = (error: TRPCError): number => {
  */
 export const withTracing = <TInput, TOutput>(
     operationName: string,
-    handler: (input: TInput, ctx: Context, span: Span, traceContext: any) => Promise<TOutput>
+    handler: (input: TInput, ctx: Context, span: Span, traceContext: TraceContext) => Promise<TOutput>
 ) => {
     return async ({ input, ctx }: { input: TInput; ctx: Context }): Promise<TOutput> => {
-        const { span, context: traceContext } = createSpanFromRequest(operationName, ctx.req);
+        const { span, context: parentContext } = createSpanFromRequest(operationName, ctx.req);
+        const traceContext = trace.setSpan(parentContext, span);
 
         return context.with(traceContext, async () => {
             try {
