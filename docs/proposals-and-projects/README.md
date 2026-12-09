@@ -9,6 +9,7 @@ Design proposals, migration plans, and analyses for TradeMachineServer. These ar
 |---|---|
 | [trade-builder-api-proposal.md](./trade-builder-api-proposal.md) | Historical broader draft-capable backend proposal; see [ADR 0004](../adr/0004-v3-trade-builder-first-pass-contract.md) for the live first-pass contract. |
 | [v3-trade-builder-plan.md](./v3-trade-builder-plan.md) | Cross-repo implementation and release record: the first-pass V3 Trade Builder is live for existing beta users; follow-ups and verification are tracked here. |
+| [v3-public-auth-rollout-plan.md](./v3-public-auth-rollout-plan.md) | Client implementation shipped 2026-12-08; Netlify cleanup and staged/production verification remain. |
 
 ### Dockerization & deployment
 | Doc | Summary |
