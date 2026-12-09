@@ -114,6 +114,7 @@ export default class DraftPickDAO {
         round?: number;
         originalOwnerId?: string;
         currentOwnerId?: string;
+        preferredOwnerTeamId?: string;
         skip?: number;
         take?: number;
     }): Promise<{ picks: DraftPickWithTeams[]; total: number }> {
@@ -132,12 +133,68 @@ export default class DraftPickDAO {
         if (opts.originalOwnerId !== undefined) where.originalOwnerId = opts.originalOwnerId;
         if (opts.currentOwnerId !== undefined) where.currentOwnerId = opts.currentOwnerId;
 
+        const skip = opts.skip ?? 0;
+        const take = opts.take ?? 50;
+        const orderBy: Prisma.DraftPickOrderByWithRelationInput[] = [
+            { season: "desc" },
+            { round: "asc" },
+            { pickNumber: "asc" },
+            { id: "asc" },
+        ];
+
+        if (opts.preferredOwnerTeamId) {
+            const preferredWhere: Prisma.DraftPickWhereInput = {
+                AND: [where, { currentOwnerId: opts.preferredOwnerTeamId }],
+            };
+            const otherOwnersWhere: Prisma.DraftPickWhereInput = {
+                AND: [
+                    where,
+                    {
+                        OR: [{ currentOwnerId: { not: opts.preferredOwnerTeamId } }, { currentOwnerId: null }],
+                    },
+                ],
+            };
+            const [totalCount, preferredTotal] = await Promise.all([
+                this.pickDb.count({ where }),
+                this.pickDb.count({ where: preferredWhere }),
+            ]);
+            const preferredSkip = Math.min(skip, preferredTotal);
+            const preferredTake = Math.min(take, Math.max(0, preferredTotal - skip));
+            const otherSkip = Math.max(0, skip - preferredTotal);
+            const otherTake = take - preferredTake;
+            const [preferredPicks, otherPicks] = await Promise.all([
+                preferredTake > 0
+                    ? this.pickDb.findMany({
+                          where: preferredWhere,
+                          orderBy,
+                          skip: preferredSkip,
+                          take: preferredTake,
+                          include: draftPickInclude,
+                      })
+                    : Promise.resolve([]),
+                otherTake > 0
+                    ? this.pickDb.findMany({
+                          where: otherOwnersWhere,
+                          orderBy,
+                          skip: otherSkip,
+                          take: otherTake,
+                          include: draftPickInclude,
+                      })
+                    : Promise.resolve([]),
+            ]);
+
+            return {
+                picks: [...preferredPicks, ...otherPicks] as unknown as DraftPickWithTeams[],
+                total: totalCount,
+            };
+        }
+
         const [picks, total] = await Promise.all([
             this.pickDb.findMany({
                 where,
-                orderBy: [{ season: "desc" }, { round: "asc" }],
-                skip: opts.skip ?? 0,
-                take: opts.take ?? 50,
+                orderBy,
+                skip,
+                take,
                 include: draftPickInclude,
             }),
             this.pickDb.count({ where }),

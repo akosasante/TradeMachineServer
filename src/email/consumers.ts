@@ -9,7 +9,7 @@ import { rollbar } from "../bootstrap/rollbar";
 import { recordJobMetrics } from "../scheduled_jobs/metrics";
 
 /* eslint-disable @typescript-eslint/no-unsafe-member-access,@typescript-eslint/no-unsafe-assignment */
-export function setupEmailConsumers(): void {
+export async function setupEmailConsumers(): Promise<void> {
     logger.info("registering email consumers");
     const queueName = process.env.ORM_CONFIG === "staging" ? "stg_email_queue" : "email_queue"; // TODO: Should this also have a conditional for test env queue?
     const emailQueue = new Bull(queueName, {
@@ -96,6 +96,8 @@ export function setupEmailConsumers(): void {
 
     recordJobMetrics(emailQueue);
 
+    // Wait for Bull's unawaited worker-name commands before allowing shutdown.
+    await emailQueue.setWorkerName();
     logger.info("email consumers registered");
 }
 /* eslint-enable @typescript-eslint/no-unsafe-member-access,@typescript-eslint/no-unsafe-assignment */

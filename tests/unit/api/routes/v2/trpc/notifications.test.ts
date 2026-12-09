@@ -13,7 +13,7 @@ import { v4 as uuid } from "uuid";
 jest.mock("../../../../../../src/utils/tracing", () => ({
     createSpanFromRequest: jest.fn(() => ({
         span: { setAttributes: jest.fn(), addEvent: jest.fn(), setStatus: jest.fn() },
-        context: {},
+        context: jest.requireActual<typeof import("@opentelemetry/api")>("@opentelemetry/api").ROOT_CONTEXT,
     })),
     finishSpanWithStatusCode: jest.fn(),
     addSpanAttributes: jest.fn(),
