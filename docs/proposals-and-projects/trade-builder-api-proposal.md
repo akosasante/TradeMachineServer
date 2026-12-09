@@ -1,13 +1,13 @@
 # Trade Request Builder — Backend / v2 DAO Proposal
 
-Status: **Broader draft-capable API proposal; initial first-pass contract is superseded by ADR 0004 and ADR 0005.**
+Status: **Historical broader draft-capable API proposal. The initial V3 builder is implemented and live for the existing beta audience.**
 Audience: TradeMachineServer backend + the frontend team building the new Trade Request builder UI.
 
-> **Scope clarification:** This proposal and [ADR 0003](../adr/0003-trade-builder-v2-daos.md) describe the broader builder capability, including saved-draft CRUD. Saved drafts remain planned for V3, but are excluded from the initial first pass. For that first pass, follow [ADR 0004](../adr/0004-v3-trade-builder-first-pass-contract.md): `trades.builder.*`, no draft persistence, a single `createAndRequest` mutation, no separate `validate` endpoint unless server-only preview checks are later identified, and authoritative validation during send. Follow [ADR 0005](../adr/0005-trpc-pagination-conventions.md) for new endpoint pagination choices. Do not treat the draft-first DAO sequence below as the initial first-pass send contract.
+> **Scope clarification:** This document captures an earlier design and is not an inventory of the deployed API. Its draft CRUD, separate validation/review endpoints, and notification preview are historical proposals or potential future work, not the live first-pass builder contract. Some DAO capabilities predate the builder; do not assume that every proposal here is unimplemented either. Saved drafts remain planned for a later V3 increment, but are excluded from the live first pass. For the live contract, follow [ADR 0004](../adr/0004-v3-trade-builder-first-pass-contract.md): `trades.builder.*`, no builder draft persistence, a single `createAndRequest` mutation, no separate `validate` endpoint, and authoritative validation during send. Follow [ADR 0005](../adr/0005-trpc-pagination-conventions.md) for pagination choices and the [V3 builder plan](./v3-trade-builder-plan.md) for release status and remaining verification.
 
 ## Scope & decisions baked into this doc
 
-These are settled for the first pass and the rest of the doc assumes them:
+The following were assumptions in the original proposal; where they conflict with the live first pass, ADR 0004 and the V3 builder plan take precedence:
 
 - **tRPC v2 only.** The new UI talks to the v2 tRPC routers (`src/api/routes/v2/routers/`). We do **not** reach back into the legacy `TradeController` (routing-controllers) for create/edit, even though it technically already supports it. All new builder writes go into v2 `TradeDAO`.
 - **Single tenant / single league.** There is no `League` model and we are not adding one. Do **not** build `leagueId` scoping into the DAOs. Ignore every `/leagues/:leagueId/...` path and `leagueId` query param in the frontend mockups — they are dead weight here.
@@ -30,7 +30,7 @@ The frontend's single most important ask — *"model trades as participants plus
 
 ## 1. `TradeDAO` — new functions (the core builder writes)
 
-The current v2 `TradeDAO` is **read + accept/decline/submit only** (`getTradeById`, `getTradesByTeam`, `getTradesPaginated`, `updateAcceptedBy`, `updateDeclinedBy`, `updateSubmitted`). It has **no create, no edit, no line mutations**. That is the main gap. None of the additions below require a schema migration (except the optional `title` column — see §7).
+At the time of this proposal, the v2 `TradeDAO` was described as **read + accept/decline/submit only**. The table below records the proposed draft-oriented additions, not the current DAO inventory or the deployed builder API. None of the additions below were expected to require a schema migration (except the optional `title` column — see §7).
 
 | New function | Backs frontend asks | Notes |
 |---|---|---|

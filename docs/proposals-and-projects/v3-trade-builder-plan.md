@@ -224,7 +224,7 @@ Each component gets Storybook stories and component tests (see NewTradeMachineCl
 - [x] Verify staging email delivery and accept, decline, and submit actions from email links for a two-person trade; verify tradebot DMs for a user with Discord notifications enabled.
 - [x] Verify staging proposal email delivery for all recipients of a four-team trade.
 - [x] Verify a multi-team request DM end to end, including a cross-team transfer. The owner tested a three-team staging trade with players and picks, received email and a Discord DM, accepted both recipients, and submitted the trade.
-- [ ] Verify a multi-team trade with an ownership mismatch in builder Review and the existing Trade Review page.
+- [x] Verify a multi-team trade with an ownership mismatch in builder Review and the existing Trade Review page.
 
 ### Phase 6: Rollout
 
@@ -287,8 +287,8 @@ Making V3 the default for everyone and eventually removing `/make_trade` are out
 1. Component, store/composable, mock-handler and Playwright tests passed; server and Ex CI passed. The Ex DB-backed suite passed 659 tests locally. The Ex production deployment health check passed.
 2. Contract check: the client type-checks against the published `@akosasante/trpc-types` version.
 3. Search performance: check query plans for representative player searches with and without a preferred owner. Consider `pg_trgm` only if consistently slow.
-4. The owner verified two-person desktop/mobile flows and email actions, four-team proposal emails, and a three-team staging trade with players, picks, cross-team transfers, proposal email and Discord DM, recipient acceptance, and submission. A staging database check found three request email jobs and one request DM job completed on their first attempt. This does not establish the separate ownership-mismatch case.
-5. Remaining manual staging check: verify an ownership mismatch in builder Review and the existing Trade Review page. Use staging test accounts and Discord IDs; staging email uses an override, but Discord DMs can reach real users.
+4. The owner verified two-person desktop/mobile flows and email actions, four-team proposal emails, and a three-team staging trade with players, picks, cross-team transfers, proposal email and Discord DM, recipient acceptance, and submission. The owner also confirmed an ownership mismatch in builder Review and the existing Trade Review page. A staging database check found three request email jobs and one request DM job completed on their first attempt.
+5. For future staging checks, use staging test accounts and Discord IDs; staging email uses an override, but Discord DMs can reach real users.
 6. Staging's client API proxy shares a hostname with production; upstream Nginx routes by `Referer` and defaults to production for missing or unmatched referrers. Verify real browser requests reach staging before writes.
 7. Grafana showed staging builder search/send spans and enqueue logs for the three-team test, but no matching Ex worker spans before the Ex fixes were deployed. Verify a fresh sampled browser-to-server-to-Oban/Ex trace after deployment, safe correlation logs, and observable request and queue health. Enqueue log entries showed the creator's user ID, so recipient-level log attribution is not verified. A missing trace is not proof of missing instrumentation without checking sampling and ingestion.
 

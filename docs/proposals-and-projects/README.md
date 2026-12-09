@@ -7,8 +7,8 @@ Design proposals, migration plans, and analyses for TradeMachineServer. These ar
 ### Trade features
 | Doc | Summary |
 |---|---|
-| [trade-builder-api-proposal.md](./trade-builder-api-proposal.md) | Backend / v2 DAO proposal for the new Trade Request builder UI — what to add, what existing DAOs cover, and what's deferred. Decided scope is recorded in [ADR 0003](../adr/0003-trade-builder-v2-daos.md). |
-| [v3-trade-builder-plan.md](./v3-trade-builder-plan.md) | Cross-repo phased plan for the V3 Trade Builder (two-column destination layout, asset picker, search approach, screen sketches, frontend/backend split). |
+| [trade-builder-api-proposal.md](./trade-builder-api-proposal.md) | Historical broader draft-capable backend proposal; see [ADR 0004](../adr/0004-v3-trade-builder-first-pass-contract.md) for the live first-pass contract. |
+| [v3-trade-builder-plan.md](./v3-trade-builder-plan.md) | Cross-repo implementation and release record: the first-pass V3 Trade Builder is live for existing beta users; follow-ups and verification are tracked here. |
 
 ### Dockerization & deployment
 | Doc | Summary |
